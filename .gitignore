@@ -1,0 +1,27 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables
+.env
+
+# Original and processed datasets
+data/raw/
+data/processed/
+
+# Local Excel data
+*.csv
+*.xlsx
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
