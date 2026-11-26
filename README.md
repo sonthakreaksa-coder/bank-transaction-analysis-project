@@ -1,40 +1,45 @@
 # Bank transaction analysis
 
-I used an Indian bank's transaction dump (Aug–Oct 2016) to see how people spend, who comes back, and which payments look off.
+This project looks at a public set of Indian bank transactions from August to October 2016 (about one million rows). It covers three questions:
 
-Most of the work is in the notebook. There's a Streamlit page if you want to click around instead of scrolling cells.
+- Who spends, and how much?
+- Do customers come back in this short window?
+- Which payments look unusual compared with the rest?
 
-## Data
+The full analysis is in `notebook/`. The tables it uses and produces are in `data/`. `dashboard.py` shows the same results as charts, without scrolling the notebook.
 
-| file | what it is |
-|---|---|
-| `bank_customer_transactions.csv` | original file, ~1.05M rows |
-| `cleaned_dataset.csv` | after I dropped broken rows and parsed dates/age |
-| `customer_agg.csv` | one row per customer |
-| `RFM.csv` | recency / frequency / monetary segments |
-| `foreign_customer_dataset.csv` | locations outside India |
-| `fraud_dataset.csv` | transactions I scored as unusual |
-| `customers.csv`, `transactions.csv` | small 1k samples I used while figuring out columns |
+## Files
 
-## What I looked at
-
-- missing values, weird date/time formats, gender codes
-- spend by city, age, gender, hour
-- RFM segments (a lot of people only show up once)
-- overseas locations (Dubai etc. spend more per txn)
-- high-risk looking payments (not labelled fraud, just outliers)
-
-## Run it
-
-```bash
-pip install -r requirements.txt
-jupyter notebook bank-transaction-analysis-project.ipynb
+```
+data/          original file and the tables from cleaning, RFM, and the other steps
+notebook/      analysis notebook
+dashboard.py   charts for the main results
 ```
 
-Dashboard:
+| file | what it contains |
+|---|---|
+| `bank_customer_transactions.csv` | original data, about 1.05 million rows |
+| `cleaned_dataset.csv` | incomplete rows removed, dates parsed, age added |
+| `customer_agg.csv` | one row per customer |
+| `RFM.csv` | recency, frequency, and monetary score for each customer |
+| `foreign_customer_dataset.csv` | transactions in cities outside India |
+| `fraud_dataset.csv` | unusual amounts (statistical outliers, not confirmed fraud) |
+| `customers.csv`, `transactions.csv` | 1,000-row samples of the original data |
+
+## Run
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+jupyter notebook notebook/bank-transaction-analysis-project.ipynb
+```
+
+If pandas or numpy crash on import, the kernel is probably the free-threaded `python3.13t` build. Use a normal Python 3.11 or 3.12 install.
+
+Dashboard (from the project root):
 
 ```bash
 streamlit run dashboard.py
 ```
-
-The big CSVs need to be in this folder.

@@ -1,5 +1,3 @@
-"""Simple Streamlit view of the bank transaction analysis."""
-
 from pathlib import Path
 
 import pandas as pd
@@ -7,11 +5,9 @@ import plotly.express as px
 import streamlit as st
 
 ROOT = Path(__file__).parent
+DATA = ROOT / "data"
 
-st.set_page_config(
-    page_title="Bank transaction analysis",
-    layout="wide",
-)
+st.set_page_config(page_title="Bank transactions", layout="wide")
 
 
 @st.cache_data
@@ -27,152 +23,177 @@ def load_cleaned():
         "TransactionAmount (INR)",
         "Age",
     ]
-    df = pd.read_csv(ROOT / "cleaned_dataset.csv", usecols=cols)
+    df = pd.read_csv(DATA / "cleaned_dataset.csv", usecols=cols)
     df["TransactionDate"] = pd.to_datetime(df["TransactionDate"])
-    df["hour"] = pd.to_datetime(df["TransactionTime"], format="%H:%M:%S", errors="coerce").dt.hour
+    df["hour"] = pd.to_datetime(
+        df["TransactionTime"], format="%H:%M:%S", errors="coerce"
+    ).dt.hour
     return df
 
 
 @st.cache_data
 def load_rfm():
-    return pd.read_csv(ROOT / "RFM.csv")
+    return pd.read_csv(DATA / "RFM.csv")
 
 
 @st.cache_data
 def load_fraud():
-    return pd.read_csv(ROOT / "fraud_dataset.csv")
+    return pd.read_csv(DATA / "fraud_dataset.csv")
 
 
 @st.cache_data
 def load_foreign():
-    return pd.read_csv(ROOT / "foreign_customer_dataset.csv")
+    return pd.read_csv(DATA / "foreign_customer_dataset.csv")
 
 
-clean = load_cleaned()
+df = load_cleaned()
 rfm = load_rfm()
 fraud = load_fraud()
 foreign = load_foreign()
 
-st.title("Bank Transaction Analysis")
-st.caption("Aug–Oct 2016 transaction data")
+st.title("Bank transactions, 2016")
+st.caption("August–October 2016. Same figures as the notebook.")
 
-tab_overview, tab_customers, tab_fraud, tab_nri = st.tabs(
-    ["Overview", "Customer segments (RFM)", "Fraud risk", "Overseas customers"]
+overview, segments, outliers, overseas = st.tabs(
+    ["Overview", "RFM", "Outliers", "Outside India"]
 )
 
-with tab_overview:
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Clean transactions", f"{len(clean):,}")
-    c2.metric("Customers", f"{clean['CustomerID'].nunique():,}")
-    c3.metric("Total spend (INR)", f"₹{clean['TransactionAmount (INR)'].sum()/1e7:.1f} Cr")
-    c4.metric("Median ticket (INR)", f"₹{clean['TransactionAmount (INR)'].median():,.0f}")
+with overview:
+    a, b, c, d = st.columns(4)
+    a.metric("Transactions", f"{len(df):,}")
+    b.metric("Customers", f"{df['CustomerID'].nunique():,}")
+    c.metric("Total spend", f"₹{df['TransactionAmount (INR)'].sum()/1e7:.1f} Cr")
+    d.metric("Median amount", f"₹{df['TransactionAmount (INR)'].median():,.0f}")
 
-    st.subheader("Daily transaction volume")
-    daily = clean.groupby("TransactionDate").size().reset_index(name="transactions")
-    fig = px.line(daily, x="TransactionDate", y="transactions", labels={"transactions": "Transactions", "TransactionDate": "Date"})
-    fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), height=320)
+    daily = df.groupby("TransactionDate").size().reset_index(name="n")
+    fig = px.line(daily, x="TransactionDate", y="n")
+    fig.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0))
     st.plotly_chart(fig, use_container_width=True)
 
     left, right = st.columns(2)
     with left:
-        st.subheader("Top cities by volume")
+        st.subheader("Cities")
         cities = (
-            clean["CustLocation"]
+            df["CustLocation"]
             .value_counts()
             .head(10)
-            .rename_axis("City")
-            .reset_index(name="Transactions")
+            .rename_axis("city")
+            .reset_index(name="n")
         )
-        fig = px.bar(cities, x="Transactions", y="City", orientation="h")
-        fig.update_layout(yaxis={"categoryorder": "total ascending"}, height=360, margin=dict(l=0, r=0, t=10, b=0))
+        fig = px.bar(cities, x="n", y="city", orientation="h")
+        fig.update_layout(
+            yaxis={"categoryorder": "total ascending"},
+            height=360,
+            margin=dict(l=0, r=0, t=10, b=0),
+        )
         st.plotly_chart(fig, use_container_width=True)
     with right:
-        st.subheader("Transactions by hour of day")
-        hours = clean["hour"].value_counts().sort_index().reset_index()
-        hours.columns = ["Hour", "Transactions"]
-        fig = px.bar(hours, x="Hour", y="Transactions")
+        st.subheader("Hour of day")
+        hours = df["hour"].value_counts().sort_index().reset_index()
+        hours.columns = ["hour", "n"]
+        fig = px.bar(hours, x="hour", y="n")
         fig.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0))
         st.plotly_chart(fig, use_container_width=True)
 
-    st.subheader("Who spends more?")
+    st.subheader("By gender")
     g = (
-        clean.groupby("CustGender")
+        df.groupby("CustGender")
         .agg(
-            transactions=("TransactionID", "count"),
-            avg_ticket=("TransactionAmount (INR)", "mean"),
-            median_ticket=("TransactionAmount (INR)", "median"),
+            n=("TransactionID", "count"),
+            avg=("TransactionAmount (INR)", "mean"),
+            median=("TransactionAmount (INR)", "median"),
         )
         .reset_index()
     )
     st.dataframe(g, use_container_width=True, hide_index=True)
-    st.caption("Women are a smaller share of volume but have a higher average ticket.")
+    st.caption("Women are a smaller share of transactions and have a slightly higher average amount.")
 
-with tab_customers:
-    st.subheader("RFM segments (one row per customer)")
+with segments:
+    st.write(
+        "Most customers have only one transaction in this window, so frequency does not separate them much."
+    )
     seg = rfm["Segment_Final"].value_counts().reset_index()
-    seg.columns = ["Segment", "Customers"]
-    fig = px.bar(seg, x="Customers", y="Segment", orientation="h")
-    fig.update_layout(yaxis={"categoryorder": "total ascending"}, height=420, margin=dict(l=0, r=0, t=10, b=0))
+    seg.columns = ["segment", "customers"]
+    fig = px.bar(seg, x="customers", y="segment", orientation="h")
+    fig.update_layout(
+        yaxis={"categoryorder": "total ascending"},
+        height=420,
+        margin=dict(l=0, r=0, t=10, b=0),
+    )
     st.plotly_chart(fig, use_container_width=True)
 
     stats = (
         rfm.groupby("Segment_Final")
         .agg(
             customers=("CustomerID", "count"),
-            avg_monetary=("Monetary", "mean"),
-            median_monetary=("Monetary", "median"),
-            avg_frequency=("Frequency", "mean"),
-            avg_recency_days=("Recency", "mean"),
+            avg_spend=("Monetary", "mean"),
+            median_spend=("Monetary", "median"),
+            avg_freq=("Frequency", "mean"),
+            avg_recency=("Recency", "mean"),
         )
         .round(1)
         .sort_values("customers", ascending=False)
         .reset_index()
-        .rename(columns={"Segment_Final": "Segment"})
     )
     st.dataframe(stats, use_container_width=True, hide_index=True)
-    st.caption(
-        "Most people only show up once in this window. Champions / Elite spent more or came back."
-    )
 
-with tab_fraud:
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Flagged transactions", f"{len(fraud):,}")
-    c2.metric("Share of spend", f"{fraud['TransactionAmount (INR)'].sum() / clean['TransactionAmount (INR)'].sum() * 100:.1f}%")
-    c3.metric("Critical cases", f"{(fraud['Segment'] == 'Critical').sum():,}")
+with outliers:
+    a, b, c = st.columns(3)
+    a.metric("Flagged", f"{len(fraud):,}")
+    b.metric(
+        "% of spend",
+        f"{fraud['TransactionAmount (INR)'].sum() / df['TransactionAmount (INR)'].sum() * 100:.1f}%",
+    )
+    c.metric("Critical", f"{(fraud['Segment'] == 'Critical').sum():,}")
+    st.caption("Statistical outliers. The original file has no fraud labels.")
 
     left, right = st.columns(2)
     with left:
         pri = fraud["Segment"].value_counts().reset_index()
-        pri.columns = ["Priority", "Count"]
-        fig = px.bar(pri, x="Priority", y="Count")
-        fig.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0))
+        pri.columns = ["priority", "n"]
+        fig = px.bar(pri, x="priority", y="n")
+        fig.update_layout(height=340, margin=dict(l=0, r=0, t=10, b=0))
         st.plotly_chart(fig, use_container_width=True)
     with right:
         tod = fraud["TimeOfDay"].value_counts().reset_index()
-        tod.columns = ["Time of day", "Count"]
-        fig = px.pie(tod, names="Time of day", values="Count")
-        fig.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0))
+        tod.columns = ["when", "n"]
+        fig = px.pie(tod, names="when", values="n")
+        fig.update_layout(height=340, margin=dict(l=0, r=0, t=10, b=0))
         st.plotly_chart(fig, use_container_width=True)
 
-    st.subheader("Highest-risk transactions")
-    show = fraud.sort_values("RiskScore", ascending=False)[
-        [
-            "TransactionID",
-            "CustomerID",
-            "CustLocation",
-            "TransactionAmount (INR)",
-            "RiskScore",
-            "Segment",
-            "TimeOfDay",
-        ]
-    ].head(25)
-    st.dataframe(show, use_container_width=True, hide_index=True)
+    cols = [
+        "TransactionID",
+        "CustomerID",
+        "CustLocation",
+        "TransactionAmount (INR)",
+        "RiskScore",
+        "Segment",
+        "TimeOfDay",
+    ]
+    st.dataframe(
+        fraud.sort_values("RiskScore", ascending=False)[cols].head(20),
+        use_container_width=True,
+        hide_index=True,
+    )
 
-with tab_nri:
-    st.metric("Overseas transactions", f"{len(foreign):,}")
-    st.metric("Average ticket vs domestic", f"₹{foreign['TransactionAmount (INR)'].mean():,.0f} vs ₹{clean['TransactionAmount (INR)'].mean():,.0f}")
-    loc = foreign["CustLocation"].value_counts().head(12).rename_axis("City").reset_index(name="Transactions")
-    fig = px.bar(loc, x="Transactions", y="City", orientation="h")
-    fig.update_layout(yaxis={"categoryorder": "total ascending"}, height=400, margin=dict(l=0, r=0, t=10, b=0))
+with overseas:
+    st.metric("Rows", f"{len(foreign):,}")
+    st.metric(
+        "Avg amount vs everyone",
+        f"₹{foreign['TransactionAmount (INR)'].mean():,.0f} vs ₹{df['TransactionAmount (INR)'].mean():,.0f}",
+    )
+    loc = (
+        foreign["CustLocation"]
+        .value_counts()
+        .head(12)
+        .rename_axis("city")
+        .reset_index(name="n")
+    )
+    fig = px.bar(loc, x="n", y="city", orientation="h")
+    fig.update_layout(
+        yaxis={"categoryorder": "total ascending"},
+        height=400,
+        margin=dict(l=0, r=0, t=10, b=0),
+    )
     st.plotly_chart(fig, use_container_width=True)
-    st.caption("Mostly Dubai, then Singapore / GCC cities.")
+    st.caption("Dubai is the most common city. Singapore and Gulf cities follow.")
