@@ -1,10 +1,8 @@
 # Bank transaction analysis
 
-This project looks at a public set of Indian bank transactions from August to October 2016 (about one million rows). It covers three questions:
+This project looks at a public set of Indian bank transactions from August to October 2016 (about one million rows). Exploratory work covers who spends, whether customers come back in this short window, and which payments look unusual.
 
-- Who spends, and how much?
-- Do customers come back in this short window?
-- Which payments look unusual compared with the rest?
+The notebook then answers practical business questions: which cities and customers carry the money, whether repeaters and weekends punch above their weight, large tickets vs everyday volume, hour of day for high-value payments, payments above recorded balance, which RFM labels actually produce revenue, high-balance vs high-activity accounts, gender and age mix of rupees vs volume, how many August customers still pay in September, how long it takes a repeater to come back, whether busy cities are also high-ticket cities, and where a review team should start (including weekend and overnight skew).
 
 The full analysis is in `notebook/`. The tables it uses and produces are in `data/`. `dashboard.py` shows the same results as charts, without scrolling the notebook.
 
